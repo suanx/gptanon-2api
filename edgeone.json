@@ -1,0 +1,27 @@
+{
+  "name": "gptanon-2api",
+  "version": "2.0.0",
+  "description": "AI 协议转换代理 - 将非标准 AI 流式 API 转换为 OpenAI 兼容格式",
+  "functions": {
+    "api": {
+      "path": "/v1/*",
+      "entry": "worker.js",
+      "handler": "onRequest"
+    }
+  },
+  "routes": [
+    {
+      "path": "/",
+      "handler": "worker.js:onRequest"
+    },
+    {
+      "path": "/v1/*",
+      "handler": "worker.js:onRequest"
+    }
+  ],
+  "env": {
+    "API_MASTER_KEY": "1",
+    "UPSTREAM_URL": "https://www.gptanon.com/api/chat/stream",
+    "UPSTREAM_ORIGIN": "https://www.gptanon.com"
+  }
+}

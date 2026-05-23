@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPTAnon Chat</title>
+    <style>
+        :root {
+            --bg-primary: #0f0f1a;
+            --bg-secondary: #1a1a2e;
+            --bg-message-user: #4f46e5;
+            --bg-message-ai: #1e1e3a;
+            --border-color: #2a2a4a;
+            --text-primary: #e2e2f0;
+            --text-secondary: #8888a8;
+            --accent: #8b5cf6;
+            --accent-hover: #a78bfa;
+            --success: #10b981;
+            --error: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 24px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header h1 {
+            font-size: 18px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header h1 .logo {
+            width: 28px;
+            height: 28px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .model-label {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            color: var(--accent-hover);
+            font-weight: 500;
+        }
+
+        .new-chat-btn {
+            background: var(--accent);
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.2s;
+        }
+
+        .new-chat-btn:hover {
+            background: var(--accent-hover);
+        }
+
+        /* Chat Container */
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .chat-container::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-container::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .chat-container::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+
+        /* Messages */
+        .message {
+            display: flex;
+            gap: 12px;
+            max-width: 800px;
+            margin: 0 auto;
+            width: 100%;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 16px;
+        }
+
+        .message.user .message-avatar {
+            background: var(--bg-message-user);
+        }
+
+        .message.ai .message-avatar {
+            background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+        }
+
+        .message-content {
+            flex: 1;
+            padding: 14px 18px;
+            border-radius: 12px;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .message.user .message-content {
+            background: var(--bg-message-user);
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.ai .message-content {
+            background: var(--bg-message-ai);
+            border-bottom-left-radius: 4px;
+        }
+
+        .message-content p {
+            margin-bottom: 10px;
+        }
+
+        .message-content p:last-child {
+            margin-bottom: 0;
+        }
+
+        .message-content pre {
+            background: var(--bg-primary);
+            padding: 12px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+
+        .message-content code {
+            font-family: 'Fira Code', 'Consolas', monospace;
+            font-size: 13px;
+        }
+
+        .message-content p code {
+            background: var(--bg-primary);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 4px 0;
+        }
+
+        .typing-indicator span {
+            width: 6px;
+            height: 6px;
+            background: var(--text-secondary);
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out;
+        }
+
+        .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+        .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        /* Welcome Screen */
+        .welcome-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .welcome-screen .logo-large {
+            width: 64px;
+            height: 64px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            margin-bottom: 20px;
+        }
+
+        .welcome-screen h2 {
+            font-size: 24px;
+            margin-bottom: 12px;
+        }
+
+        .welcome-screen p {
+            color: var(--text-secondary);
+            margin-bottom: 32px;
+        }
+
+        .suggestions {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        .suggestion-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+        }
+
+        .suggestion-card:hover {
+            border-color: var(--accent);
+            background: var(--bg-message-ai);
+        }
+
+        .suggestion-card h3 {
+            font-size: 14px;
+            margin-bottom: 4px;
+            color: var(--accent-hover);
+        }
+
+        .suggestion-card p {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        /* Input Area */
+        .input-area {
+            padding: 20px 24px;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border-color);
+        }
+
+        .input-wrapper {
+            max-width: 800px;
+            margin: 0 auto;
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+
+        .input-box {
+            flex: 1;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px 16px;
+            color: var(--text-primary);
+            font-size: 14px;
+            resize: none;
+            max-height: 200px;
+            min-height: 48px;
+            font-family: inherit;
+        }
+
+        .input-box:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .input-box::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .send-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: var(--accent);
+            border: none;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+
+        .send-btn:hover:not(:disabled) {
+            background: var(--accent-hover);
+            transform: scale(1.05);
+        }
+
+        .send-btn:disabled {
+            background: var(--border-color);
+            cursor: not-allowed;
+        }
+
+        .send-btn svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .stop-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: var(--error);
+            border: none;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+
+        .stop-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .stop-btn svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        /* Settings Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 24px;
+            width: 90%;
+            max-width: 400px;
+        }
+
+        .modal h3 {
+            margin-bottom: 20px;
+            font-size: 18px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px 12px;
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            margin-top: 24px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            border: none;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+        }
+
+        /* Status Bar */
+        .status-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-secondary);
+        }
+
+        .status-dot.connected {
+            background: var(--success);
+        }
+
+        .status-dot.error {
+            background: var(--error);
+        }
+
+        .status-dot.checking {
+            background: var(--accent);
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Cookie Status Indicator */
+        .cookie-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background: var(--bg-primary);
+            border-radius: 6px;
+            font-size: 12px;
+        }
+
+        .cookie-status.valid {
+            border-color: var(--success);
+            color: var(--success);
+        }
+
+        .cookie-status.invalid {
+            border-color: var(--error);
+            color: var(--error);
+        }
+
+        .cookie-status.expiring {
+            border-color: #f59e0b;
+            color: #f59e0b;
+        }
+
+        /* Cookie Config in Settings */
+        .cookie-config-section {
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .cookie-config-section h4 {
+            font-size: 14px;
+            margin-bottom: 12px;
+            color: var(--accent-hover);
+        }
+
+        .cookie-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            font-size: 13px;
+        }
+
+        .cookie-info-label {
+            color: var(--text-secondary);
+        }
+
+        .cookie-info-value {
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+        }
+
+        .btn-refresh {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-refresh:hover {
+            border-color: var(--accent);
+        }
+
+        .btn-clear-cookie {
+            background: var(--error);
+            border: none;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-clear-cookie:hover {
+            opacity: 0.9;
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 14px 20px;
+            border-radius: 10px;
+            font-size: 14px;
+            z-index: 1000;
+            animation: slideIn 0.3s ease;
+            max-width: 350px;
+        }
+
+        .toast.success {
+            background: var(--success);
+            color: white;
+        }
+
+        .toast.error {
+            background: var(--error);
+            color: white;
+        }
+
+        .toast.warning {
+            background: #f59e0b;
+            color: white;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        /* Responsive */
+        @media (max-width: 640px) {
+            .header {
+                padding: 12px 16px;
+            }
+
+            .header h1 {
+                font-size: 16px;
+            }
+
+            .model-select {
+                min-width: 140px;
+            }
+
+            .suggestions {
+                grid-template-columns: 1fr;
+            }
+
+            .input-area {
+                padding: 16px;
+            }
+
+            .message {
+                padding: 0 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <h1>
+            <span class="logo">⚡</span>
+            GPTAnon Chat
+        </h1>
+        <div class="header-controls">
+            <span class="model-label">🤖 google/gemma-3-27b-it</span>
+            <div class="cookie-status" id="cookieStatus" title="Cookie 认证状态">
+                <span class="status-dot checking" id="cookieStatusDot"></span>
+                <span id="cookieStatusText">检查中...</span>
+            </div>
+            <button class="new-chat-btn" id="newChatBtn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 5v14M5 12h14"/>
+                </svg>
+                新对话
+            </button>
+            <button class="btn-secondary" id="settingsBtn" style="border-radius:8px;padding:8px 12px;font-size:13px;">⚙️</button>
+        </div>
+    </header>
+
+    <!-- Chat Container -->
+    <div class="chat-container" id="chatContainer">
+        <!-- Welcome Screen -->
+        <div class="welcome-screen" id="welcomeScreen">
+            <div class="logo-large">⚡</div>
+            <h2>你好！有什么我可以帮你的？</h2>
+            <p>选择一个模型，开始对话吧</p>
+            <div class="suggestions">
+                <div class="suggestion-card" data-prompt="解释量子纠缠的概念，用通俗易懂的语言">
+                    <h3>🔬 科学解释</h3>
+                    <p>解释量子纠缠的概念</p>
+                </div>
+                <div class="suggestion-card" data-prompt="帮我写一个 Python 函数，计算斐波那契数列的第 n 项">
+                    <h3>💻 代码生成</h3>
+                    <p>写一个斐波那契函数</p>
+                </div>
+                <div class="suggestion-card" data-prompt="帮我写一篇关于人工智能发展趋势的文章，约500字">
+                    <h3>📝 文章写作</h3>
+                    <p>写 AI 发展趋势文章</p>
+                </div>
+                <div class="suggestion-card" data-prompt="帮我翻译这段英文：Hello, how are you today?">
+                    <h3>🌐 翻译</h3>
+                    <p>英文翻译练习</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Input Area -->
+    <div class="input-area">
+        <div class="input-wrapper">
+            <textarea 
+                class="input-box" 
+                id="messageInput" 
+                placeholder="输入消息... (Shift+Enter 换行)"
+                rows="1"
+            ></textarea>
+            <button class="send-btn" id="sendBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+                </svg>
+            </button>
+            <button class="stop-btn" id="stopBtn" style="display:none;">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="6" y="6" width="12" height="12" rx="2"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal">
+            <h3>⚙️ 设置</h3>
+            <div class="form-group">
+                <label for="apiEndpoint">API 端点</label>
+                <input type="text" id="apiEndpoint" placeholder="https://your-worker.workers.dev/v1" value="">
+            </div>
+            <div class="form-group">
+                <label for="apiKey">API 密钥</label>
+                <input type="password" id="apiKey" placeholder="输入你的 API Key">
+            </div>
+            
+            <!-- Cookie 配置区域 -->
+            <div class="cookie-config-section">
+                <h4>🍪 Cookie 认证配置</h4>
+                <div class="cookie-info">
+                    <span class="cookie-info-label">当前状态</span>
+                    <span class="cookie-info-value" id="cookieConfigStatus">未登录</span>
+                </div>
+                <div class="cookie-info">
+                    <span class="cookie-info-label">过期时间</span>
+                    <span class="cookie-info-value" id="cookieConfigExpiry">-</span>
+                </div>
+                <div class="cookie-info">
+                    <span class="cookie-info-label">剩余时间</span>
+                    <span class="cookie-info-value" id="cookieConfigRemaining">-</span>
+                </div>
+                
+                <div style="display: flex; gap: 8px; margin-top: 12px;">
+                    <button class="btn-refresh" id="btnRefreshToken" title="手动刷新 Token">🔄 刷新 Token</button>
+                    <button class="btn-clear-cookie" id="btnClearCookie" title="清除 Cookie">🗑️ 清除 Cookie</button>
+                </div>
+                
+                <div class="form-group" style="margin-top: 12px;">
+                    <label for="cookieExpiryHours">Cookie 过期时间（小时）</label>
+                    <input type="number" id="cookieExpiryHours" min="1" max="720" value="24">
+                </div>
+            </div>
+            
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" id="closeSettingsBtn">取消</button>
+                <button class="btn btn-primary" id="saveSettingsBtn">保存</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Toast Notification Container -->
+    <div id="toastContainer"></div>
+
+    <script>
+        // Config
+        const CONFIG = {
+            defaultEndpoint: '',
+            defaultApiKey: '',
+            defaultModel: 'google/gemma-3-27b-it',
+            // Cookie 配置
+            COOKIE_NAME: 'gptanon_auth',
+            DEFAULT_COOKIE_EXPIRY_HOURS: 24,
+            COOKIE_CHECK_INTERVAL: 14400000, // 4 小时（毫秒）
+            COOKIE_WARNING_THRESHOLD: 3600000, // 1 小时前预警（毫秒）
+        };
+
+        // State
+        let messages = [];
+        let abortController = null;
+        let isStreaming = false;
+        let cookieCheckTimer = null;
+
+        // DOM Elements
+        const chatContainer = document.getElementById('chatContainer');
+        const welcomeScreen = document.getElementById('welcomeScreen');
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const newChatBtn = document.getElementById('newChatBtn');
+        const settingsBtn = document.getElementById('settingsBtn');
+        const settingsModal = document.getElementById('settingsModal');
+        const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+        const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+        const apiEndpointInput = document.getElementById('apiEndpoint');
+        const apiKeyInput = document.getElementById('apiKey');
+        const cookieExpiryHoursInput = document.getElementById('cookieExpiryHours');
+        // Cookie 状态元素
+        const cookieStatusEl = document.getElementById('cookieStatus');
+        const cookieStatusDot = document.getElementById('cookieStatusDot');
+        const cookieStatusText = document.getElementById('cookieStatusText');
+        // Cookie 配置元素
+        const cookieConfigStatus = document.getElementById('cookieConfigStatus');
+        const cookieConfigExpiry = document.getElementById('cookieConfigExpiry');
+        const cookieConfigRemaining = document.getElementById('cookieConfigRemaining');
+        const btnRefreshToken = document.getElementById('btnRefreshToken');
+        const btnClearCookie = document.getElementById('btnClearCookie');
+        // Toast 容器
+        const toastContainer = document.getElementById('toastContainer');
+
+        // ========== Cookie 管理模块 ==========
+
+        /**
+         * 获取 Cookie 值
+         * @param {string} name - Cookie 名称
+         * @returns {string|null} Cookie 值
+         */
+        function getCookie(name) {
+            const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+            return match ? match[2] : null;
+        }
+
+        /**
+         * 设置 Cookie
+         * @param {string} name - Cookie 名称
+         * @param {string} value - Cookie 值
+         * @param {number} hours - 过期时间（小时）
+         */
+        function setCookie(name, value, hours) {
+            const expires = new Date();
+            expires.setTime(expires.getTime() + hours * 60 * 60 * 1000);
+            document.cookie = `${name}=${encodeURIComponent(value)};expires=${expires.toUTCString()};path=/;SameSite=Strict`;
+        }
+
+        /**
+         * 删除 Cookie
+         * @param {string} name - Cookie 名称
+         */
+        function deleteCookie(name) {
+            document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/;`;
+        }
+
+        /**
+         * 获取 Cookie 剩余时间（毫秒）
+         * @returns {number} 剩余毫秒数，负数表示已过期
+         */
+        function getCookieRemainingTime() {
+            const cookie = document.cookie
+                .split('; ')
+                .find(row => row.startsWith(CONFIG.COOKIE_NAME + '='));
+            
+            if (!cookie) return -1;
+            
+            // 从 cookie 中获取过期时间（存储在值中）
+            try {
+                const data = JSON.parse(decodeURIComponent(cookie.split('=')[1]));
+                if (data.expiresAt) {
+                    return data.expiresAt - Date.now();
+                }
+            } catch (e) {}
+            
+            return -1;
+        }
+
+        /**
+         * 验证 Cookie 是否存在且未过期
+         * @returns {Promise<boolean>} Cookie 是否有效
+         */
+        async function validateCookieLocally() {
+            const cookie = getCookie(CONFIG.COOKIE_NAME);
+            if (!cookie) return false;
+            
+            try {
+                const data = JSON.parse(decodeURIComponent(cookie));
+                if (!data.token || !data.expiresAt) return false;
+                if (Date.now() > data.expiresAt) return false;
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        /**
+         * 调用后端接口确认认证状态
+         * @returns {Promise<boolean>} 认证是否有效
+         */
+        async function validateCookieWithBackend() {
+            const endpoint = CONFIG.defaultEndpoint || window.location.origin;
+            try {
+                const response = await fetch(`${endpoint}/v1/models`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${CONFIG.defaultApiKey}`
+                    }
+                });
+                return response.ok;
+            } catch (e) {
+                console.warn('后端验证失败:', e);
+                return false;
+            }
+        }
+
+        /**
+         * 执行完整的 Cookie 有效性检查
+         * @returns {Promise<{valid: boolean, reason?: string}>}
+         */
+        async function checkCookieValidity() {
+            // 1. 验证 Cookie 是否存在且未过期
+            const localValid = await validateCookieLocally();
+            if (!localValid) {
+                return { valid: false, reason: 'cookie_missing_or_expired' };
+            }
+            
+            // 2. 调用后端接口确认认证状态
+            const backendValid = await validateCookieWithBackend();
+            if (!backendValid) {
+                // 清除无效的本地存储
+                clearAuthData();
+                return { valid: false, reason: 'backend_validation_failed' };
+            }
+            
+            return { valid: true };
+        }
+
+        /**
+         * 更新 Cookie 状态显示
+         */
+        function updateCookieStatusDisplay() {
+            const remaining = getCookieRemainingTime();
+            
+            if (remaining < 0) {
+                // Cookie 不存在或已过期
+                cookieStatusEl.className = 'cookie-status invalid';
+                cookieStatusDot.className = 'status-dot error';
+                cookieStatusText.textContent = '未登录';
+                cookieConfigStatus.textContent = '未登录';
+                cookieConfigExpiry.textContent = '-';
+                cookieConfigRemaining.textContent = '-';
+            } else if (remaining < CONFIG.COOKIE_WARNING_THRESHOLD) {
+                // 即将过期
+                cookieStatusEl.className = 'cookie-status expiring';
+                cookieStatusDot.className = 'status-dot checking';
+                cookieStatusText.textContent = '即将过期';
+                cookieConfigStatus.textContent = '🟡 即将过期';
+                cookieConfigExpiry.textContent = formatTimestamp(remaining);
+                cookieConfigRemaining.textContent = formatDuration(remaining);
+            } else {
+                // 有效
+                cookieStatusEl.className = 'cookie-status valid';
+                cookieStatusDot.className = 'status-dot connected';
+                cookieStatusText.textContent = '已认证';
+                cookieConfigStatus.textContent = '✅ 已认证';
+                cookieConfigExpiry.textContent = formatTimestamp(remaining);
+                cookieConfigRemaining.textContent = formatDuration(remaining);
+            }
+        }
+
+        /**
+         * 格式化时间戳
+         * @param {number} ms - 毫秒数
+         * @returns {string} 格式化后的时间
+         */
+        function formatTimestamp(ms) {
+            const date = new Date(Date.now() + ms);
+            return date.toLocaleString('zh-CN');
+        }
+
+        /**
+         * 格式化持续时间
+         * @param {number} ms - 毫秒数
+         * @returns {string} 格式化后的持续时间
+         */
+        function formatDuration(ms) {
+            if (ms < 0) return '已过期';
+            const hours = Math.floor(ms / 3600000);
+            const minutes = Math.floor((ms % 3600000) / 60000);
+            if (hours > 24) {
+                const days = Math.floor(hours / 24);
+                return `${days}天 ${hours % 24}小时`;
+            }
+            return `${hours}小时 ${minutes}分钟`;
+        }
+
+        /**
+         * 登录：保存认证信息到 Cookie
+         * @param {string} token - API 密钥
+         * @param {number} expiryHours - 过期时间（小时）
+         */
+        function login(token, expiryHours) {
+            const data = {
+                token: token,
+                expiresAt: Date.now() + expiryHours * 60 * 60 * 1000
+            };
+            setCookie(CONFIG.COOKIE_NAME, JSON.stringify(data), expiryHours);
+            CONFIG.defaultApiKey = token;
+            localStorage.setItem('apiKey', token);
+            updateCookieStatusDisplay();
+            showToast('登录成功！', 'success');
+        }
+
+        /**
+         * 清除认证数据
+         */
+        function clearAuthData() {
+            deleteCookie(CONFIG.COOKIE_NAME);
+            localStorage.removeItem('apiKey');
+            CONFIG.defaultApiKey = '';
+            updateCookieStatusDisplay();
+        }
+
+        /**
+         * 手动刷新 Token
+         */
+        async function refreshToken() {
+            const token = apiKeyInput.value.trim();
+            if (!token) {
+                showToast('请输入 API 密钥', 'error');
+                return;
+            }
+            
+            const expiryHours = parseInt(cookieExpiryHoursInput.value) || CONFIG.DEFAULT_COOKIE_EXPIRY_HOURS;
+            login(token, expiryHours);
+            showToast('Token 已刷新', 'success');
+        }
+
+        /**
+         * 清除 Cookie
+         */
+        function clearCookie() {
+            clearAuthData();
+            showToast('Cookie 已清除，请重新登录', 'warning');
+        }
+
+        /**
+         * 显示 Toast 通知
+         * @param {string} message - 消息内容
+         * @param {string} type - 类型：success, error, warning
+         */
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            toastContainer.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.animation = 'slideIn 0.3s ease reverse';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        /**
+         * 启动 Cookie 定时检查
+         */
+        function startCookieCheckTimer() {
+            // 清除旧定时器
+            if (cookieCheckTimer) {
+                clearInterval(cookieCheckTimer);
+            }
+            
+            // 立即执行一次检查
+            performCookieCheck();
+            
+            // 设置定时检查（每 4 小时）
+            cookieCheckTimer = setInterval(performCookieCheck, CONFIG.COOKIE_CHECK_INTERVAL);
+        }
+
+        /**
+         * 执行 Cookie 检查
+         */
+        async function performCookieCheck() {
+            cookieStatusDot.className = 'status-dot checking';
+            cookieStatusText.textContent = '检查中...';
+            
+            const result = await checkCookieValidity();
+            
+            if (result.valid) {
+                updateCookieStatusDisplay();
+            } else {
+                // 检测失败，清除本地存储并提示
+                clearAuthData();
+                showToast('认证已失效，请重新登录', 'error');
+                
+                // 如果正在对话中，提示用户
+                if (messages.length > 0) {
+                    const lastMessage = chatContainer.querySelector('.message.ai .message-content');
+                    if (lastMessage) {
+                        lastMessage.innerHTML += '<br><br><span style="color: var(--error);">⚠️ 认证已失效，请刷新页面重新登录</span>';
+                    }
+                }
+            }
+        }
+
+        // ========== 原有功能 ==========
+
+        // Load settings from localStorage
+        function loadSettings() {
+            const endpoint = localStorage.getItem('apiEndpoint');
+            const apiKey = localStorage.getItem('apiKey');
+            if (endpoint) apiEndpointInput.value = endpoint;
+            if (apiKey) {
+                apiKeyInput.value = apiKey;
+                CONFIG.defaultApiKey = apiKey;
+            }
+            
+            // 加载 Cookie 过期时间设置
+            const savedExpiry = localStorage.getItem('cookieExpiryHours');
+            if (savedExpiry) {
+                cookieExpiryHoursInput.value = savedExpiry;
+            }
+        }
+
+        // Save settings
+        function saveSettings() {
+            const endpoint = apiEndpointInput.value.trim();
+            const apiKey = apiKeyInput.value.trim();
+            const expiryHours = parseInt(cookieExpiryHoursInput.value) || CONFIG.DEFAULT_COOKIE_EXPIRY_HOURS;
+            
+            if (endpoint) localStorage.setItem('apiEndpoint', endpoint);
+            localStorage.setItem('cookieExpiryHours', expiryHours.toString());
+            
+            CONFIG.defaultEndpoint = endpoint;
+            
+            // 如果有 API Key，保存到 Cookie
+            if (apiKey) {
+                login(apiKey, expiryHours);
+            }
+            
+            settingsModal.classList.remove('open');
+        }
+
+        // Auto-resize textarea
+        messageInput.addEventListener('input', () => {
+            messageInput.style.height = 'auto';
+            messageInput.style.height = Math.min(messageInput.scrollHeight, 200) + 'px';
+        });
+
+        // Handle Enter key
+        messageInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // Send message
+        async function sendMessage() {
+            const text = messageInput.value.trim();
+            if (!text || isStreaming) return;
+            
+            // 检查认证状态
+            const cookieValid = await validateCookieLocally();
+            if (!cookieValid && CONFIG.defaultApiKey) {
+                // 使用 localStorage 中的密钥
+                CONFIG.defaultApiKey = localStorage.getItem('apiKey') || '';
+            }
+
+            // Hide welcome screen
+            welcomeScreen.style.display = 'none';
+
+            // Add user message
+            messages.push({ role: 'user', content: text });
+            addMessageToUI('user', text);
+
+            // Clear input
+            messageInput.value = '';
+            messageInput.style.height = 'auto';
+
+            // Disable send, enable stop
+            sendBtn.disabled = true;
+            stopBtn.style.display = 'flex';
+
+            // Start streaming
+            isStreaming = true;
+            const aiMessageEl = addMessageToUI('ai', '');
+            const contentDiv = aiMessageEl.querySelector('.message-content');
+            let fullContent = '';
+
+            try {
+                const endpoint = CONFIG.defaultEndpoint || window.location.origin;
+                const response = await fetch(`${endpoint}/v1/chat/completions`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${CONFIG.defaultApiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: CONFIG.defaultModel,
+                        messages: messages,
+                        stream: true
+                    }),
+                    signal: (abortController = new AbortController()).signal
+                });
+
+                if (!response.ok) {
+                    const error = await response.json().catch(() => ({ error: { message: response.statusText } }));
+                    
+                    // 如果是认证错误，清除 Cookie 并提示
+                    if (response.status === 401 || response.status === 403) {
+                        clearAuthData();
+                        showToast('认证失败，请重新登录', 'error');
+                    }
+                    
+                    throw new Error(error.error?.message || '请求失败');
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value, { stream: true });
+                    const lines = chunk.split('\n').filter(line => line.startsWith('data:'));
+
+                    for (const line of lines) {
+                        const dataStr = line.substring(5).trim();
+                        if (dataStr === '[DONE]') continue;
+
+                        try {
+                            const data = JSON.parse(dataStr);
+                            const delta = data.choices?.[0]?.delta?.content;
+                            if (delta) {
+                                fullContent += delta;
+                                contentDiv.innerHTML = formatMessage(fullContent);
+                                chatContainer.scrollTop = chatContainer.scrollHeight;
+                            }
+                        } catch (e) {}
+                    }
+                }
+
+                messages.push({ role: 'assistant', content: fullContent });
+
+            } catch (error) {
+                if (error.name !== 'AbortError') {
+                    contentDiv.innerHTML = `<span style="color: var(--error);">❌ ${error.message}</span>`;
+                }
+            } finally {
+                isStreaming = false;
+                sendBtn.disabled = false;
+                stopBtn.style.display = 'none';
+                abortController = null;
+            }
+        }
+
+        // Stop streaming
+        function stopStreaming() {
+            if (abortController) {
+                abortController.abort();
+                abortController = null;
+            }
+        }
+
+        // Add message to UI
+        function addMessageToUI(role, content) {
+            const messageEl = document.createElement('div');
+            messageEl.className = `message ${role}`;
+            
+            const avatar = role === 'user' ? '👤' : '🤖';
+            const formattedContent = role === 'ai' ? formatMessage(content) : content;
+            
+            messageEl.innerHTML = `
+                <div class="message-avatar">${avatar}</div>
+                <div class="message-content">${formattedContent}</div>
+            `;
+            
+            chatContainer.appendChild(messageEl);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            return messageEl;
+        }
+
+        // Format message (basic markdown-like)
+        function formatMessage(text) {
+            if (!text) return '<span style="color: var(--text-secondary);">▍</span>';
+            
+            let formatted = text
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+            
+            // Code blocks
+            formatted = formatted.replace(/```(\w*)\n?([\s\S]*?)```/g, (match, lang, code) => {
+                return `<pre><code class="language-${lang}">${code.trim()}</code></pre>`;
+            });
+            
+            // Inline code
+            formatted = formatted.replace(/`([^`]+)`/g, '<code>$1</code>');
+            
+            // Bold
+            formatted = formatted.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+            
+            // Line breaks
+            formatted = formatted.replace(/\n/g, '<br>');
+            
+            return formatted;
+        }
+
+        // New chat
+        function newChat() {
+            messages = [];
+            // Remove all messages except welcome
+            while (chatContainer.children.length > 1) {
+                chatContainer.removeChild(chatContainer.lastChild);
+            }
+            welcomeScreen.style.display = 'flex';
+        }
+
+        // Event listeners
+        sendBtn.addEventListener('click', sendMessage);
+        stopBtn.addEventListener('click', stopStreaming);
+        newChatBtn.addEventListener('click', newChat);
+        
+        settingsBtn.addEventListener('click', () => {
+            loadSettings();
+            updateCookieStatusDisplay();
+            settingsModal.classList.add('open');
+        });
+        
+        closeSettingsBtn.addEventListener('click', () => {
+            settingsModal.classList.remove('open');
+        });
+        
+        saveSettingsBtn.addEventListener('click', saveSettings);
+        
+        btnRefreshToken.addEventListener('click', refreshToken);
+        btnClearCookie.addEventListener('click', clearCookie);
+        
+        settingsModal.addEventListener('click', (e) => {
+            if (e.target === settingsModal) {
+                settingsModal.classList.remove('open');
+            }
+        });
+
+        // Suggestion cards
+        document.querySelectorAll('.suggestion-card').forEach(card => {
+            card.addEventListener('click', () => {
+                messageInput.value = card.dataset.prompt;
+                messageInput.focus();
+            });
+        });
+
+        // ========== 初始化 ==========
+        loadSettings();
+        updateCookieStatusDisplay();
+        startCookieCheckTimer();
+    </script>
+</body>
+</html>
