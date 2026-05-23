@@ -90,7 +90,7 @@ npm install -g @edgeone/cli
 # 2. 登录
 edgeone login
 
-# 3. 部署
+# 3. 部署（在项目根目录运行）
 edgeone pages deploy . --project-name gptanon-2api
 ```
 
@@ -98,9 +98,10 @@ edgeone pages deploy . --project-name gptanon-2api
 
 1. 登录 [EdgeOne 控制台](https://console.edgeone.cn)
 2. 创建新项目 → 选择 **Pages** 类型
-3. 上传文件：
-   - `worker.js`
-   - `edgeone.json`
+3. 上传项目文件（推荐上传整个项目文件夹）：
+   - `dist/` - 静态文件目录（包含 `index.html`）
+   - `functions/` - Serverless 函数目录
+   - `edgeone.json` - 项目配置
 4. 配置环境变量：
 
 | 变量名 | 默认值 | 说明 |
@@ -119,12 +120,17 @@ edgeone pages deploy . --project-name gptanon-2api
 
 ```
 gptanon-2api/
-├── worker.js          # 核心代理函数 (单文件，边缘函数格式)
-├── chat.html          # 独立聊天页面
-├── edgeone.json       # EdgeOne 项目配置
-├── deploy.sh          # 部署脚本
-├── README.md          # 本文档
-└── LICENSE            # Apache 2.0 许可证
+├── dist/                    # 静态文件目录
+│   └── index.html           # 聊天页面（根路径访问）
+├── functions/               # Serverless 函数目录
+│   └── api/
+│       └── index.js         # API 代理函数（/v1/* 路由）
+├── edgeone.json             # EdgeOne 项目配置
+├── deploy.sh                # 部署脚本
+├── README.md                # 本文档
+├── LICENSE                  # Apache 2.0 许可证
+├── worker.js                # 原始 Worker 代码（参考）
+└── chat.html                # 原始聊天页面（参考）
 ```
 
 ---
@@ -138,6 +144,14 @@ gptanon-2api/
 ```
 https://your-project.edgeone.app
 ```
+
+**访问路径：**
+| 路径 | 说明 |
+|------|------|
+| `/` 或 `/index.html` | 开发者驾驶舱（Web UI） |
+| `/chat` 或 `/chat.html` | 独立聊天页面 |
+| `/v1/models` | 模型列表 API |
+| `/v1/chat/completions` | 聊天 API |
 
 ### 🖥️ 开发者驾驶舱
 
